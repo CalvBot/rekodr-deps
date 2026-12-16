@@ -25,6 +25,25 @@ To build it locally, with Visual Studio 2022 (C++ tools) and git:
 pwsh ffmpeg\build.ps1 -Tag ffmpeg-n9.1-r1
 ```
 
+## DeepFilterNet
+
+`deepfilter\build.ps1` builds `rekodr_df.dll`: DeepFilterNet 3 (Rikorose/DeepFilterNet at a pinned release) with
+its default model built in, behind a small C interface (`deepfilter\src\lib.rs`), for the mic's Clean. It uses
+the static CRT. The bundle `deepfilter-<version>-r<n>.zip` holds:
+
+- `bin\rekodr_df.dll`
+- `licences\`: the licences of DeepFilterNet and of every crate built in; `crates.txt` lists them
+- `source\`: the build script, `Cargo.toml` and `src\lib.rs` it was made with
+- `BUILD.txt`: the DeepFilterNet version and commit
+
+The DeepFilterNet bundle workflow (`.github\workflows\deepfilter.yml`) runs the build by hand for a new tag and
+publishes the bundle as a pre-release. Rekodr's build fetches it by its tag and checks its sha256
+(`app\deepfilter-fetch.ps1` in Rekodr). To build it locally, with Rust (cargo) and git:
+
+```
+pwsh deepfilter\build.ps1 -Tag deepfilter-v0.5.6-r1
+```
+
 ## Source code (GPL)
 
 FFmpeg is built with GPL parts (x264, x265), so the bundle is under the GPL. Each release also holds

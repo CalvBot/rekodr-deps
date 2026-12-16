@@ -1,0 +1,62 @@
+# Builds the DeepFilterNet bundle (deepfilter\build.ps1) and publishes it as a pre-release on its own tag, by hand
+# only. It is never marked latest. After a run, pin the new tag and the bundle's sha256 in Rekodr's
+# app\deepfilter-fetch.ps1 (CalvBot/Rekodr).
+name: DeepFilterNet bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "New tag, e.g. deepfilter-v0.5.6-r1"
+        required: true
+
+permissions:
+  contents: write   # creating the release and uploading its file
+
+concurrency:
+  group: deepfilter
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Refuse a tag that exists
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:TAG 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "release $env:TAG exists" }
+          exit 0
+
+      - name: Rust target
+        shell: pwsh
+        run: rustup target add x86_64-pc-windows-msvc
+
+      - name: Build
+        shell: pwsh
+        run: deepfilter\build.ps1 -Tag $env:TAG -Work "$env:RUNNER_TEMP\deepfilter" -Out dist | Tee-Object dist-sha256.txt
+
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $sums = Get-Content dist-sha256.txt | Where-Object { $_ -match '^[0-9a-f]{64}  ' }
+          @(
+            "Rekodr's DeepFilterNet build: rekodr_df.dll, DeepFilterNet 3 with its default model, for the mic's Clean."
+            ""
+            "DeepFilterNet is under the MIT and Apache-2.0 licences; the licences of it and of every crate built in are in the bundle's licences\ folder, and crates.txt lists them. deepfilter\build.ps1 in this repo builds it."
+            ""
+            '```'
+            $sums
+            '```'
+          ) | Set-Content -Encoding utf8 notes.md
+          gh release create $env:TAG "dist\$env:TAG.zip" `
+            --target $env:GITHUB_SHA --title $env:TAG --notes-file notes.md --prerelease --latest=false
