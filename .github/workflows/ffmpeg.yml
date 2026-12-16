@@ -1,6 +1,7 @@
-# Builds the FFmpeg bundle (ffmpeg\build.ps1) and publishes it as a release on its own tag, by hand only. The
-# release holds the bundle and the source archives it was built from, which is the GPL source offer. After a run,
-# pin the new tag and the bundle's sha256 in Rekodr's app\ffmpeg-fetch.ps1 (CalvBot/Rekodr).
+# Builds the FFmpeg bundle (ffmpeg\build.ps1) and publishes it as a pre-release on its own tag, by hand only.
+# It is never marked latest. The release holds the bundle and the source archives it was built from, which is the
+# GPL source offer. After a run, pin the new tag and the bundle's sha256 in Rekodr's app\ffmpeg-fetch.ps1
+# (CalvBot/Rekodr).
 name: FFmpeg bundle
 
 on:
@@ -55,4 +56,4 @@ jobs:
             '```'
           ) | Set-Content -Encoding utf8 notes.md
           gh release create $env:TAG "dist\$env:TAG.zip" "dist\$env:TAG-sources.zip" `
-            --target $env:GITHUB_SHA --title $env:TAG --notes-file notes.md
+            --target $env:GITHUB_SHA --title $env:TAG --notes-file notes.md --prerelease --latest=false
