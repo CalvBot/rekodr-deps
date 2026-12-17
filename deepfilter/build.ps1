@@ -39,7 +39,26 @@ try {
         ConvertFrom-Json -AsHashtable
 } finally { Pop-Location }
 
-# The crates the DLL is built from (the resolved graph's normal dependencies), their licences and licence files
+# The crates the DLL is built from (the resolved graph's normal dependencies), their licences and licence files. An
+# MIT crate that ships no licence file gets the MIT text with its authors; any other crate without one stops the build.
+$mit = @'
+MIT License
+
+Copyright (c) {0}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+'@
 $byId = @{}
 foreach ($p in $meta.packages) { $byId[$p.id] = $p }
 $nodes = @{}
@@ -60,10 +79,14 @@ foreach ($id in $used.Keys) {
     $p = $byId[$id]
     if ($p.name -eq 'rekodr_df') { continue }
     $lines += "{0} {1}: {2}" -f $p.name, $p.version, $p.license
-    foreach ($f in Get-ChildItem (Split-Path $p.manifest_path) -File |
-            Where-Object { $_.Name -match '^(LICEN[CS]E|COPYING|NOTICE)' }) {
-        Copy-Item $f.FullName (Join-Path $pack "licences\$($p.name)-$($f.Name)")
-    }
+    $files = @(Get-ChildItem (Split-Path $p.manifest_path) -File |
+        Where-Object { $_.Name -match '^(LICEN[CS]E|COPYING|NOTICE)' })
+    foreach ($f in $files) { Copy-Item $f.FullName (Join-Path $pack "licences\$($p.name)-$($f.Name)") }
+    if ($files.Count) { continue }
+    if ($p.license -notmatch '\bMIT\b') { throw "$($p.name) $($p.version) ($($p.license)) ships no licence file" }
+    $who = (@($p.authors) | ForEach-Object { $_ -replace '\s*<[^>]*>', '' }) -join ', '
+    if (-not $who) { $who = "the $($p.name) authors" }
+    $mit -f $who | Set-Content (Join-Path $pack "licences\$($p.name)-LICENSE-MIT")
 }
 $lines | Sort-Object | Set-Content (Join-Path $pack 'crates.txt')
 foreach ($f in 'LICENSE', 'LICENSE-MIT', 'LICENSE-APACHE') {
